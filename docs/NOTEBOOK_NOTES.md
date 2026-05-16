@@ -1,4 +1,4 @@
-# Notebook Notes — Reviewer Reference
+# Notebook Notes: Reviewer Reference
 
 This file documents known limitations, re-run instructions, and licensing notes for the Connectly Churn Reduction portfolio project.
 
@@ -6,7 +6,7 @@ This file documents known limitations, re-run instructions, and licensing notes 
 
 ## 1. Known Limitations
 
-### NB01 — EDA
+### NB01: EDA
 
 **Churn rate rounding (26.5% vs 26.6%)**
 The raw data produces 1,869 churned / 7,032 total = 26.57%. Some cells display this as 26.5% and others as 26.6% depending on rounding convention. The README and financial estimates use 26.6% (round-half-up). This has no material effect on any downstream calculation.
@@ -14,7 +14,7 @@ The raw data produces 1,869 churned / 7,032 total = 26.57%. Some cells display t
 **Cross-sectional retention curves**
 The cohort retention curves in NB01 are constructed cross-sectionally: each tenure bucket represents a different cohort of customers observed at a single point in time, not the same customers tracked over time. This approximation is a standard workaround when longitudinal tracking data is unavailable. In a production setting, true cohort retention curves would be derived from event-log data with individual-level timestamps.
 
-### NB03 — Experiment Design
+### NB03: Experiment Design
 
 **Daily MTM enrollment assumption (15/day)**
 The experiment duration calculation assumes 15 new month-to-month users enroll per day reaching day 25–35 of their subscription. This is a back-of-envelope estimate derived from the dataset's contract mix and overall user count. In production, the actual enrollment rate would come from a live event stream (e.g., a CRM trigger at day 25 of each user's tenure). Enrollment rate uncertainty is the primary driver of uncertainty in the 177-day duration estimate.
@@ -22,13 +22,13 @@ The experiment duration calculation assumes 15 new month-to-month users enroll p
 **Experiment duration discrepancy (177 days vs 343 days)**
 The spec card headline quotes 177 days, which corresponds to a 1,749-user-per-group analysis (the powered n for a 4.5pp observed effect). The full power analysis targets 4,234 users/group for a 3pp MDE, which requires ~343 days. The 177-day figure reflects the duration needed to observe the effect size that was actually observed in the simulation; the pre-registered 343-day figure is the correct planning horizon for the 3pp MDE design.
 
-### NB04 — Statistical Evaluation
+### NB04: Statistical Evaluation
 
 **Simulated experiment outcomes**
 The dataset is observational (IBM Telco, cross-sectional). No live experiment was run. NB04 simulates treatment and control outcomes using `np.random.seed(42)` and parameters derived from NB02's logistic regression predictions. All reported p-values, confidence intervals, and revenue estimates are computed from this simulation. The statistical methodology is valid; the numerical results are illustrative.
 
 **n=1,749 vs n=4,234 per group**
-The simulation uses n=1,749/group (the sample available after applying the eligibility filter to the dataset) rather than the pre-registered n=4,234/group. This means the reported experiment is underpowered for the 3pp MDE — but the observed 4.5pp effect is large enough that it achieves significance at n=1,749. The power analysis in NB03 should be understood as the design for a production experiment; NB04 demonstrates the analytical framework on a smaller simulated sample.
+The simulation uses n=1,749/group (the sample available after applying the eligibility filter to the dataset) rather than the pre-registered n=4,234/group. This means the reported experiment is underpowered for the 3pp MDE, but the observed 4.5pp effect is large enough that it achieves significance at n=1,749. The power analysis in NB03 should be understood as the design for a production experiment; NB04 demonstrates the analytical framework on a smaller simulated sample.
 
 **ARPU guardrail borderline language**
 The ARPU ratio of 0.952 is above the 0.95 floor, producing a "conditional pass" rather than a clean pass. The product recommendation in NB04 notes this explicitly and specifies a post-launch monitoring trigger at 0.94.

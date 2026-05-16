@@ -1,11 +1,11 @@
-# Churn Reduction Analytics — Connectly SaaS
+# Churn Reduction Analytics: Connectly SaaS
 **End-to-End Portfolio Project: EDA → Behavioral Modeling → A/B Experiment → Statistical Decision**
 
 ---
 
 ## Problem Statement
 
-Connectly, a B2C SaaS communications platform, faces a 26.6% monthly churn rate — more than 5× the industry median for subscription SaaS products. At this rate, the average customer lifetime is under four months and per-customer LTV is approximately $109. A 5 percentage point reduction in monthly churn would grow LTV by 23% and generate an estimated $179,000 in fleet-level value across 7,000 users.
+Connectly, a B2C SaaS communications platform, faces a 26.6% monthly churn rate, more than 5× the industry median for subscription SaaS products. At this rate, the average customer lifetime is under four months and per-customer LTV is approximately $109. A 5 percentage point reduction in monthly churn would grow LTV by 23% and generate an estimated $179,000 in fleet-level value across 7,000 users.
 
 This project investigates the behavioral and structural drivers of churn, builds a predictive risk model, designs and evaluates a controlled experiment to test a retention intervention, and produces a data-driven product recommendation.
 
@@ -28,14 +28,15 @@ This project investigates the behavioral and structural drivers of churn, builds
 
 ## Analytical Approach
 
-The project follows a structured four-stage workflow:
+The project follows a five-stage workflow:
 
 | Stage | Notebook | Key Techniques |
 |---|---|---|
 | Data Quality + EDA | `01_eda.ipynb` | Financial framing (LTV), descriptive statistics, distribution analysis, correlation matrix |
-| Behavioral Analysis | `02_churn_analysis.ipynb` | Cohort analysis, logistic regression (with odds ratios + calibration), survival analysis (Kaplan-Meier), risk segmentation |
+| Behavioral Analysis | `02_churn_analysis.ipynb` | Cohort analysis, logistic regression (with class imbalance discussion, odds ratios + calibration, PR + ROC curves), survival analysis (Kaplan-Meier), risk segmentation, event-log feature engineering extension |
 | Experiment Design | `03_experiment_design.ipynb` | Segmentation validation, power analysis, randomization design, metric hierarchy, validity checks |
 | Statistical Evaluation | `04_statistical_evaluation.ipynb` | Two-proportion z-test, confidence intervals, ARPU guardrail, subgroup analysis, revenue impact model |
+| Warehouse SQL | `05_sql_equivalents.ipynb` | Production-ready BigQuery SQL: CTEs, LAG/window functions, conditional aggregation, experiment result queries |
 
 ---
 
@@ -73,7 +74,7 @@ A 20% discount offer on annual plan upgrades, delivered at day 30 to month-to-mo
 - Churn reduction: 4.5 percentage points (control 43.6% → treatment 39.1%)
 - p-value: 0.0074 (statistically significant at α = 0.05)
 - 95% CI: [1.2pp, 7.7pp]
-- ARPU guardrail: 0.952 (conditional pass — above 0.95 floor)
+- ARPU guardrail: 0.952 (conditional pass, above 0.95 floor)
 - Net annual revenue impact: ~$28,000+ across the addressable population
 
 **Decision: Ship**
@@ -84,7 +85,7 @@ A 20% discount offer on annual plan upgrades, delivered at day 30 to month-to-mo
 
 1. **Immediate action:** Roll out the annual upgrade offer (20% discount at day 30) to all eligible month-to-month users. Monitor ARPU weekly; pause if ratio falls below 0.94.
 
-2. **Next experiment:** Target the 0–3 month cohort (56.8% churn) with an automated onboarding sequence — the highest-risk, highest-volume segment not yet addressed.
+2. **Next experiment:** Target the 0–3 month cohort (56.8% churn) with an automated onboarding sequence targeting the highest-risk, highest-volume segment not yet addressed.
 
 3. **Precision targeting:** High-charge users and those without service add-ons show the strongest response to the upgrade offer (9.1pp and 10.0pp lift respectively). Future experiments can target these sub-segments for better unit economics.
 
@@ -102,9 +103,10 @@ connectly-churn-reduction/
 │
 ├── notebooks/
 │   ├── 01_eda.ipynb                               ← EDA + financial framing
-│   ├── 02_churn_analysis.ipynb                    ← Behavioral analysis + modeling
+│   ├── 02_churn_analysis.ipynb                    ← Behavioral analysis + modeling + event-log extension
 │   ├── 03_experiment_design.ipynb                 ← A/B experiment design
-│   └── 04_statistical_evaluation.ipynb            ← Statistical results + decision
+│   ├── 04_statistical_evaluation.ipynb            ← Statistical results + decision
+│   └── 05_sql_equivalents.ipynb                   ← Warehouse SQL (CTEs, window functions)
 │
 ├── docs/
 │   ├── NOTEBOOK_NOTES.md                          ← Reviewer notes + re-run instructions
@@ -112,8 +114,8 @@ connectly-churn-reduction/
 │   └── [charts exported by notebooks]             ← PNG files generated during analysis
 │
 ├── src/
-│   ├── cohort_analysis.py                         ← Cohort analysis utilities
-│   └── power_calculation.py                       ← Power analysis utilities
+│   ├── cohort_analysis.py                         ← Cohort analysis utilities (bucket_tenure, KM, separation tests)
+│   └── power_calculation.py                       ← Power analysis utilities (sample size, power curve, duration)
 │
 ├── .gitignore
 ├── README.md
@@ -141,20 +143,22 @@ pip install -r requirements.txt
 Notebooks are designed to run in sequence. Each notebook re-loads and re-cleans the raw dataset independently so they can also be run standalone:
 
 ```
-01_eda.ipynb → 02_churn_analysis.ipynb → 03_experiment_design.ipynb → 04_statistical_evaluation.ipynb
+01_eda.ipynb → 02_churn_analysis.ipynb → 03_experiment_design.ipynb → 04_statistical_evaluation.ipynb → 05_sql_equivalents.ipynb
 ```
+
+Notebook 05 can also be run standalone; it reloads the dataset independently and requires `pandasql` (auto-installed on first run).
 
 ### Notes
 
 - Place the dataset CSV in `../data/` relative to the notebooks directory (or adjust the `pd.read_csv()` path in each notebook)
-- Charts are saved to `../docs/` — ensure the `docs/` folder exists before running
+- Charts are saved to `../docs/`; ensure the `docs/` folder exists before running
 - All random seeds are set (`np.random.seed(42)`) for reproducibility
 
 ---
 
 ## Notebook Summaries
 
-### Notebook 01 — Exploratory Data Analysis
+### Notebook 01: Exploratory Data Analysis
 
 **Purpose:** Understand the dataset, establish the financial stakes, and identify the primary churn signals before any modeling.
 
@@ -162,7 +166,7 @@ Notebooks are designed to run in sequence. Each notebook re-loads and re-cleans 
 - Financial framing: LTV calculation, annualized churn cost, industry benchmarking
 - Data quality checks: null values, type conversion (TotalCharges), duplicate detection
 - Churn baseline: 26.6% overall rate confirmed from data
-- Feature distributions: tenure, contract type, monthly charges — all segmented by churn status
+- Feature distributions: tenure, contract type, monthly charges, all segmented by churn status
 - Approximate cohort retention curves (cross-sectional proxy)
 - Correlation matrix for numerical features
 
@@ -173,7 +177,7 @@ Notebooks are designed to run in sequence. Each notebook re-loads and re-cleans 
 
 ---
 
-### Notebook 02 — Behavioral Analysis
+### Notebook 02: Behavioral Analysis
 
 **Purpose:** Quantify the independent drivers of churn, build a predictive model, validate a risk segmentation, and develop testable hypotheses.
 
@@ -181,21 +185,23 @@ Notebooks are designed to run in sequence. Each notebook re-loads and re-cleans 
 - Cohort churn analysis by tenure bucket (5 groups from 0–3 months to 37+ months)
 - Multi-feature churn breakdown across 6 categorical variables
 - Interaction analysis: contract type × service adoption
-- Logistic regression with ordinal encoding, VIF check, and odds ratios with 95% CIs
-- Model calibration assessment (MAE = 0.032 — well-calibrated)
+- Logistic regression with ordinal encoding, VIF check, and odds ratios with 95% CIs; class imbalance discussed explicitly with rationale for ROC-AUC vs PR-AUC for a risk-scoring use case stated
+- ROC and Precision-Recall curves with average precision score
+- Model calibration assessment (MAE = 0.032, well-calibrated)
 - Evidence-driven three-tier risk segmentation with statistical validation
 - Kaplan-Meier survival analysis implemented from scratch
+- **Production extension (Section 8):** event-log feature engineering from raw behavioral data (`days_since_last_event`, `activity_velocity`, `support_burden_ratio`) demonstrating the warehouse feature pipeline
 
 **Key insights produced:**
 - 0–3 month cohort: 56.8% churn; 37+ month cohort: 11.9% churn
 - Odds ratios confirm tenure (OR = 0.481) and contract commitment (OR = 0.495) as the strongest protective factors
-- High Risk segment (51.4% churn), Medium Risk (34.7%), Low Risk (10.6%) — all pairwise differences p < 0.001
+- High Risk segment (51.4% churn), Medium Risk (34.7%), Low Risk (10.6%); all pairwise differences p < 0.001
 - Month-to-month median survival ~35 months; annual and two-year users rarely churn within observation window
 - Four testable hypotheses identified; H1 (annual upgrade offer) selected for controlled experiment
 
 ---
 
-### Notebook 03 — A/B Experiment Design
+### Notebook 03: A/B Experiment Design
 
 **Purpose:** Design a statistically rigorous experiment to test H1 (20% discount on annual upgrade at day 30) and produce a complete experiment specification.
 
@@ -216,7 +222,7 @@ Notebooks are designed to run in sequence. Each notebook re-loads and re-cleans 
 
 ---
 
-### Notebook 04 — Statistical Evaluation
+### Notebook 04: Statistical Evaluation
 
 **Purpose:** Analyze simulated experiment results, apply the pre-specified decision framework, and produce a product recommendation.
 
@@ -238,6 +244,21 @@ Notebooks are designed to run in sequence. Each notebook re-loads and re-cleans 
 
 ---
 
+### Notebook 05: Warehouse SQL Equivalents
+
+**Purpose:** Translate the Python analyses into production-ready warehouse SQL, demonstrating the skills used daily in a data warehouse environment.
+
+**Queries written:**
+- **Q1**: Cohort churn by tenure bucket: CTEs + `CASE WHEN` bucketing + `GROUP BY` aggregation
+- **Q2**: Rolling 30-day churn stability: `LAG()` window function + `ROWS BETWEEN` rolling average
+- **Q3**: Experiment results by assignment group: CTE join of assignment + outcome tables, conditional aggregation
+- **Q4**: LTV and revenue by risk segment: multi-CTE, derived financial metrics (LTV = ARPU / churn_rate)
+- **Q5**: Heterogeneous treatment effects: subgroup pivot, conditional aggregation, inline lift calculation
+
+All queries are written in BigQuery dialect and validated against the same dataset via `pandasql`. Each query is framed with a stated business question and annotated to show where it would fit in a production dbt model or scheduled pipeline.
+
+---
+
 ## Technical Stack
 
 | Tool | Usage |
@@ -246,9 +267,10 @@ Notebooks are designed to run in sequence. Each notebook re-loads and re-cleans 
 | pandas | Data manipulation |
 | numpy | Numerical computing |
 | matplotlib / seaborn | Visualization |
-| scikit-learn | Logistic regression, model evaluation |
+| scikit-learn | Logistic regression, model evaluation, PR/ROC curves |
 | statsmodels | Logit (exact SEs), VIF, proportion tests |
 | scipy | Z-tests, linear regression (trend check) |
+| pandasql | SQL execution against DataFrames (Notebook 05) |
 | Jupyter Notebook | Interactive analysis environment |
 
 ---
